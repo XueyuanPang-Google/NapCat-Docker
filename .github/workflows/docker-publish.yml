@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: 计算镜像名（GHCR 要求全小写）
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/napcat-docker" >> "$GITHUB_ENV"
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/napcat" >> "$GITHUB_ENV"
 
       - name: 解析 NapCat 版本
         id: release
