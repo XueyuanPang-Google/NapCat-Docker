@@ -1,0 +1,95 @@
+name: docker-publish
+
+# 按版本构建 NapCat 镜像并推送到 GHCR，对应原仓库的 Docker Hub 发布流程。
+
+on:
+  workflow_dispatch:
+    inputs:
+      napcat_version:
+        description: 'NapCat 版本 tag（如 v4.18.42），留空取最新 release'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  NAPCAT_REPO: XueyuanPang-Google/NapCatQQ
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 计算镜像名（GHCR 要求全小写）
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/napcat-docker" >> "$GITHUB_ENV"
+
+      - name: 解析 NapCat 版本
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NAPCAT_VERSION: ${{ inputs.napcat_version }}
+        run: |
+          set -euo pipefail
+          version="$NAPCAT_VERSION"
+          if [ -z "$version" ]; then
+            version=$(curl -fLsS --connect-timeout 15 --max-time 60 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${NAPCAT_REPO}/releases/latest" | jq -er '.tag_name')
+          fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::不是 release tag: $version"; exit 1; }
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
+          echo "selected $version"
+
+      - name: 取回该版本的 NapCat.Shell.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash get_artifacts.sh "$GH_TOKEN" "${{ steps.release.outputs.tag }}"
+
+      - name: 决定 tag（:latest 只给最新版）
+        id: tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          newest=$(curl -fLsS --connect-timeout 15 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${NAPCAT_REPO}/releases/latest" | jq -er '.tag_name')
+          tags="${IMAGE}:${VERSION}"
+          if [ "$newest" = "$VERSION" ]; then tags="${tags},${IMAGE}:latest"; fi
+          echo "list=$tags" >> "$GITHUB_OUTPUT"
+          echo "tagging as $tags"
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.list }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.release.outputs.tag }}
+
+      - name: 冒烟测试
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash "$IMAGE:$TAG" -lc \
+            'test -f /opt/QQ/resources/app/loadNapCat.js && ls /app/templates | wc -l'
