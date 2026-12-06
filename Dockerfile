@@ -1,4 +1,4 @@
-FROM ghcr.io/xueyuanpang-google/napcat-docker:base
+FROM ghcr.io/xueyuanpang-google/napcat:base
 
 RUN useradd --no-log-init -d /app napcat
 

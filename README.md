@@ -6,7 +6,7 @@
 > 镜像现在发布在 **GHCR**（原 Registry 不可恢复）：
 >
 > ```bash
-> docker pull ghcr.io/xueyuanpang-google/napcat-docker:v4.18.42   # 或 :latest
+> docker pull ghcr.io/xueyuanpang-google/napcat:v4.18.42   # 或 :latest
 > ```
 >
 > 想用**原版镜像本体**，请到主仓库 Release 里下载 `napcat-docker-<版本>-<架构>.tar` 后 `docker load`
@@ -16,7 +16,7 @@
 
 | 位置 | 改动 | 原因 |
 |:-|:-|:-|
-| `Dockerfile` | `FROM ghcr.io/xueyuanpang-google/napcat-docker:base` | 原 `mlikiowa/napcat-docker:base` 已删除 |
+| `Dockerfile` | `FROM ghcr.io/xueyuanpang-google/napcat:base` | 原 `mlikiowa/napcat-docker:base` 已删除 |
 | `base/Dockerfile` | 自建 base，并补回 `ffmpeg`、加入 Linux QQ 运行时 | 基镜像消失；腾讯的 linuxqq 下载链接已全部 404 |
 | `get_artifacts.sh` | 从 `XueyuanPang-Google/NapCatQQ` 的 Release 取 `NapCat.Shell.zip` | 原仓库 Release 已不存在 |
 | `.github/workflows` | `base.yml` / `docker-publish.yml` 推 GHCR | 原工作流推 Docker Hub，凭据与仓库都已失效 |
@@ -46,13 +46,13 @@ docker run -d \
   -p 6099:6099 \
   --name napcat \
   --restart=always \
-  ghcr.io/xueyuanpang-google/napcat-docker:latest
+  ghcr.io/xueyuanpang-google/napcat:latest
 ```
 
 Windows 下建议直接：
 
 ```bash
-docker run -d -p 6099:6099 -p 3001:3001 --name napcat --restart=always ghcr.io/xueyuanpang-google/napcat-docker:latest
+docker run -d -p 6099:6099 -p 3001:3001 --name napcat --restart=always ghcr.io/xueyuanpang-google/napcat:latest
 ```
 
 ### docker compose 运行
@@ -61,7 +61,7 @@ docker run -d -p 6099:6099 -p 3001:3001 --name napcat --restart=always ghcr.io/x
 # docker-compose.yml
 services:
   napcat:
-    image: ghcr.io/xueyuanpang-google/napcat-docker:latest
+    image: ghcr.io/xueyuanpang-google/napcat:latest
     container_name: napcat
     restart: always
     environment:
@@ -91,8 +91,8 @@ services:
 
 ## 构建
 
-- `base` 工作流：构建并推送 `ghcr.io/<owner>/napcat-docker:base`
-- `docker-publish` 工作流：指定版本（留空取最新）→ 下载该版 `NapCat.Shell.zip` → 构建并推送 `:<版本>` 与 `:latest`
+- `base` 工作流：构建并推送 `ghcr.io/<owner>/napcat:base`
+- `docker-publish` 工作流：指定版本（留空取最新）→ 下载该版 `NapCat.Shell.zip` → 构建并推送 `<版本>` 与 `:latest`
 
 ## 致谢
 
